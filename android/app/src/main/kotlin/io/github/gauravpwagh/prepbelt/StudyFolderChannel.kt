@@ -340,9 +340,14 @@ class StudyFolderChannel(private val activity: Activity) : MethodChannel.MethodC
             val uri = runCatching { find(tree, path) }.getOrNull()
             main.post {
                 if (uri == null) return@post result.success(false)
+                // Write too, so the PDF app can save highlights and notes
+                // into the student's own file instead of asking for a copy.
                 val intent = Intent(Intent.ACTION_VIEW)
                     .setDataAndType(uri, "application/pdf")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    .addFlags(
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                    )
                 try {
                     activity.startActivity(intent)
                     result.success(true)
