@@ -87,6 +87,12 @@ Use sample data (a realistic exam and sources), never a tester's real name. Ever
 
 Each release has its own notes (500 characters max per language).
 
+### 0.1.1 (10)
+
+```
+• Same as build 9: highlight your PDFs in your PDF app and the highlights save in the same file.
+```
+
 ### 0.1.1 (9)
 
 ```
