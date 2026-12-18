@@ -87,6 +87,13 @@ Use sample data (a realistic exam and sources), never a tester's real name. Ever
 
 Each release has its own notes (500 characters max per language).
 
+### 0.1.1 (11)
+
+```
+• Reviews due can be grouped by source: switch between By due date and By source, and fold a source you are not working on now.
+• Highlight your PDFs: they open in your PDF app ready to save highlights and notes in the same file.
+```
+
 ### 0.1.1 (10)
 
 ```
