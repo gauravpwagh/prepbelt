@@ -1234,6 +1234,20 @@
   },
   "todayBoxDue": "Reviews due",
   "todayBoxDueEmpty": "No reviews due. You're clear today.",
+  "todayByDue": "By due date",
+  "todayBySource": "By source",
+  "todayNoSource": "Other tasks",
+  "todaySourceGroup": "{source}, {count, plural, =1{1 review} other{{count} reviews}}",
+  "@todaySourceGroup": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "todayBoxFresh": "Not started",
   "todayBoxFreshEmpty": "Every task has had its first read.",
   "todayBoxAhead": "Reviews ahead",

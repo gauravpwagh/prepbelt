@@ -8,12 +8,15 @@ import '../../../core/config/defaults.dart';
 import '../../../core/result/result.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/buttons.dart';
+import '../../../core/ui/chips.dart';
 import '../../../core/ui/fields.dart';
 import '../../../core/ui/session_card.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../../theme/level_theme.dart';
 import '../../../theme/tokens/app_tokens.dart';
 import '../../session/state/session_providers.dart';
+import '../../settings/state/settings_actions.dart';
+import '../../settings/state/settings_providers.dart';
 import '../../sources/state/reading_providers.dart';
 import '../../sources/state/study_files.dart';
 import '../../sources/ui/source_labels.dart';
@@ -97,6 +100,12 @@ class TodayScreen extends ConsumerWidget {
             ? () => ensureStudyFolder(context, ref)
             : null,
         onOpenSource: (id) => context.push(Routes.sourceChapters(id)),
+        dueBySource:
+            ref.watch(settingsProvider).value?[SettingKeys.todayDueBySource] ==
+            true,
+        onDueBySource: (on) => ref
+            .read(settingsActionsProvider.notifier)
+            .setTodayDueBySource(on: on),
         onOpenExam: (id) => context.push(Routes.exam(id)),
         onAddSource: () => context.push(Routes.newSource),
         onRetry: () => ref.invalidate(todayViewProvider),
@@ -117,8 +126,15 @@ class TodayBody extends StatelessWidget {
     required this.onAddSource,
     required this.onRetry,
     this.onChooseFolder,
+    this.dueBySource = false,
+    this.onDueBySource,
     super.key,
   });
+
+  /// Reviews due grouped by source (D61), and how to switch it. The switch
+  /// shows when set and the reviews come from more than one source.
+  final bool dueBySource;
+  final ValueChanged<bool>? onDueBySource;
 
   /// Shows "Choose a folder for your PDFs and backups" (D51) when set.
   final VoidCallback? onChooseFolder;
@@ -169,9 +185,13 @@ class TodayBody extends StatelessWidget {
             ),
           );
         } else {
-          Widget row(TodayCard card) => _Card(
+          final switchable =
+              onDueBySource != null && _bySource(v.due).length > 1;
+          final bySource = switchable && dueBySource;
+          Widget row(TodayCard card, {bool showSource = true}) => _Card(
             card: card,
             today: v.today,
+            showSource: showSource,
             onStart: switch (card.item.kind) {
               TodayKind.ahead || TodayKind.untasked => null,
               TodayKind.explore => () => onStartReading(card.item.id),
@@ -203,7 +223,26 @@ class TodayBody extends StatelessWidget {
                 tone: _BoxTone.due,
                 // Every review due shows: they are today's work (D53).
                 collapsed: false,
-                rows: [for (final card in v.due) row(card)],
+                count: v.due.length,
+                header: switchable
+                    ? _GroupSwitch(
+                        bySource: bySource,
+                        onChanged: onDueBySource!,
+                      )
+                    : null,
+                rows: bySource
+                    ? [
+                        for (final g in _bySource(v.due))
+                          _SourceGroup(
+                            title: g.title ?? l10n.todayNoSource,
+                            count: g.cards.length,
+                            rows: [
+                              for (final card in g.cards)
+                                row(card, showSource: false),
+                            ],
+                          ),
+                      ]
+                    : [for (final card in v.due) row(card)],
               ),
             )
             ..add(const SizedBox(height: AppSpace.md))
@@ -457,8 +496,15 @@ class _Box extends StatefulWidget {
     required this.tone,
     required this.rows,
     this.collapsed = true,
+    this.count,
+    this.header,
   });
 
+  /// The number in the pill; the rows' count when null.
+  final int? count;
+
+  /// Shown between the title and the rows, e.g. the grouping switch.
+  final Widget? header;
   final String title;
   final String empty;
   final _BoxTone tone;
@@ -516,7 +562,7 @@ class _BoxState extends State<_Box> {
                     borderRadius: BorderRadius.circular(AppRadii.pill),
                   ),
                   child: Text(
-                    '${rows.length}',
+                    '${widget.count ?? rows.length}',
                     style: AppText.caption.copyWith(
                       color: pillText,
                       fontWeight: FontWeight.w700,
@@ -527,6 +573,10 @@ class _BoxState extends State<_Box> {
             ),
           ),
           const SizedBox(height: AppSpace.md),
+          if (widget.header case final header? when rows.isNotEmpty) ...[
+            header,
+            const SizedBox(height: AppSpace.md),
+          ],
           if (rows.isEmpty)
             Text(widget.empty, style: AppText.body.copyWith(color: c.muted))
           else
@@ -549,14 +599,152 @@ class _BoxState extends State<_Box> {
   }
 }
 
+/// [cards] in groups by source, each group where its first card stands, so
+/// the source with the most pressing review leads (D61). A task without a
+/// source gets a null title.
+List<({String? title, List<TodayCard> cards})> _bySource(
+  List<TodayCard> cards,
+) {
+  final groups = <String, ({String? title, List<TodayCard> cards})>{};
+  for (final card in cards) {
+    final source = card.item.info?.source ?? card.item.source;
+    groups
+        .putIfAbsent(
+          source?.id ?? '',
+          () => (title: source?.title, cards: <TodayCard>[]),
+        )
+        .cards
+        .add(card);
+  }
+  return groups.values.toList();
+}
+
+/// "By due date | By source" at the top of Reviews due (D61).
+class _GroupSwitch extends StatelessWidget {
+  const _GroupSwitch({required this.bySource, required this.onChanged});
+
+  final bool bySource;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return SizedBox(
+      height: kMinTouchTarget,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ChoiceChipButton(
+              label: l10n.todayByDue,
+              selected: !bySource,
+              onPressed: () => onChanged(false),
+            ),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: ChoiceChipButton(
+              label: l10n.todayBySource,
+              selected: bySource,
+              onPressed: () => onChanged(true),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One source's reviews under its name and count; tap the name to fold
+/// them away (D61).
+class _SourceGroup extends StatefulWidget {
+  const _SourceGroup({
+    required this.title,
+    required this.count,
+    required this.rows,
+  });
+
+  final String title;
+  final int count;
+  final List<Widget> rows;
+
+  @override
+  State<_SourceGroup> createState() => _SourceGroupState();
+}
+
+class _SourceGroupState extends State<_SourceGroup> {
+  bool _open = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          expanded: _open,
+          label: l10n.todaySourceGroup(widget.title, widget.count),
+          excludeSemantics: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadii.chip),
+            onTap: () => setState(() => _open = !_open),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: kMinTouchTarget),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.body.copyWith(
+                        color: c.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Text(
+                    '${widget.count}',
+                    style: AppText.caption.copyWith(
+                      color: c.muted,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.xs),
+                  AnimatedRotation(
+                    turns: _open ? -0.25 : 0.5,
+                    duration: const Duration(milliseconds: 150),
+                    child: AppIconView(AppIcon.back, color: c.muted, size: 18),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (_open)
+          for (final (i, r) in widget.rows.indexed) ...[
+            if (i > 0) const SizedBox(height: AppSpace.sm),
+            r,
+          ],
+      ],
+    );
+  }
+}
+
 class _Card extends StatelessWidget {
   const _Card({
     required this.card,
     required this.today,
     required this.onStart,
     required this.onTap,
+    this.showSource = true,
   });
 
+  /// False under a source heading (D61): the subtitle drops the source.
+  final bool showSource;
   final TodayCard card;
   final DateTime today;
 
@@ -618,11 +806,16 @@ class _Card extends StatelessWidget {
       title = info.task.title;
       final source = info.source;
       final range = info.range;
+      final part = source == null
+          ? null
+          : range != null
+          ? source.unitType.range(l10n, range.start, range.end)
+          : info.parts.first.chunk.title;
       where = source == null
           ? ''
-          : range != null
-          ? '${source.title} · ${source.unitType.range(l10n, range.start, range.end)}'
-          : '${source.title} · ${info.parts.first.chunk.title}';
+          : showSource
+          ? '${source.title} · $part'
+          : part!;
     }
     final d = card.display;
     return SessionCard(

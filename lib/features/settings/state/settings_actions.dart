@@ -69,6 +69,11 @@ class SettingsActions extends _$SettingsActions {
     await ref.read(plannerProvider.notifier).replanNow();
   }
 
+  /// Groups Today's Reviews due by source (D61).
+  Future<void> setTodayDueBySource({required bool on}) => ref
+      .read(settingsRepositoryProvider)
+      .set(SettingKeys.todayDueBySource, on);
+
   /// Days between automatic backups (D51).
   Future<void> setBackupEvery(int days) => ref
       .read(settingsRepositoryProvider)

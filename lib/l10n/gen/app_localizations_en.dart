@@ -1362,6 +1362,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todayBoxDueEmpty => 'No reviews due. You\'re clear today.';
 
   @override
+  String get todayByDue => 'By due date';
+
+  @override
+  String get todayBySource => 'By source';
+
+  @override
+  String get todayNoSource => 'Other tasks';
+
+  @override
+  String todaySourceGroup(String source, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reviews',
+      one: '1 review',
+    );
+    return '$source, $_temp0';
+  }
+
+  @override
   String get todayBoxFresh => 'Not started';
 
   @override

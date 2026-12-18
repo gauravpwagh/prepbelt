@@ -254,4 +254,7 @@ abstract final class SettingKeys {
 
   /// Days between automatic backups (D51).
   static const backupEveryDays = 'backup.everyDays';
+
+  /// Today's Reviews due grouped by source (D61); a view choice.
+  static const todayDueBySource = 'today.dueBySource';
 }

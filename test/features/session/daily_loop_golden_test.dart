@@ -166,7 +166,11 @@ Widget session(SessionTask t, {Rating? rating, int? stop}) {
   );
 }
 
-TodayView _todayView({List<TodayCard>? cards, bool hasTasks = true}) {
+TodayView _todayView({
+  List<TodayCard>? cards,
+  bool hasTasks = true,
+  bool moreDue = false,
+}) {
   final items = [
     TodayItem(kind: TodayKind.review, info: _thermo, minutes: 20),
     TodayItem(
@@ -256,7 +260,29 @@ TodayView _todayView({List<TodayCard>? cards, bool hasTasks = true}) {
       priority: 2,
       status: ExamStatus.upcoming,
     ),
-    due: cards ?? [for (final i in items.take(3)) card(i)],
+    due:
+        cards ??
+        [
+          for (final i in items.take(3)) card(i),
+          if (moreDue)
+            card(
+              TodayItem(
+                kind: TodayKind.review,
+                info: _task(
+                  't5',
+                  'Heat engines',
+                  source: _hcv2,
+                  start: 229,
+                  end: 240,
+                  level: 2,
+                  step: 1,
+                  reps: 2,
+                  dueAt: _nowMs - 3600000,
+                ),
+                minutes: 10,
+              ),
+            ),
+        ],
     fresh: cards ?? [for (final i in items.skip(3)) card(i)],
     ahead: cards ?? [for (final i in ahead) card(i)],
     plannedMinutes: 105,
@@ -265,9 +291,15 @@ TodayView _todayView({List<TodayCard>? cards, bool hasTasks = true}) {
   );
 }
 
-Widget today(AsyncValue<TodayView> v) => Scaffold(
+Widget today(
+  AsyncValue<TodayView> v, {
+  bool bySource = false,
+  ValueChanged<bool>? onBySource,
+}) => Scaffold(
   body: TodayBody(
     view: v,
+    dueBySource: bySource,
+    onDueBySource: onBySource ?? (_) {},
     onStart: (_) {},
     onStartReading: (_) {},
     onOpenTask: (_) {},
@@ -397,6 +429,44 @@ void main() {
   );
   goldenBoth('today_loading', () => today(const AsyncLoading()), height: 420);
   goldenBoth(
+    'today_by_source',
+    () => today(AsyncData(_todayView(moreDue: true)), bySource: true),
+    height: 1000,
+  );
+
+  testWidgets('Reviews due switch groups by source and folds a source (D61)', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(390, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    bool? asked;
+    await tester.pumpWidget(
+      themed(
+        today(
+          AsyncData(_todayView(moreDue: true)),
+          onBySource: (on) => asked = on,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('HC Verma Vol 2 · '), findsNWidgets(2));
+    await tester.tap(find.text('By source'));
+    expect(asked, isTrue);
+
+    await tester.pumpWidget(
+      themed(today(AsyncData(_todayView(moreDue: true)), bySource: true)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('HC Verma Vol 2 · '), findsNothing);
+    expect(find.text('Heat engines'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('HC Verma Vol 2, 2 reviews'));
+    await tester.pumpAndSettle();
+    expect(find.text('Heat engines'), findsNothing);
+    expect(find.text('SN1 and SN2 reactions'), findsOneWidget);
+  });
+  goldenBoth(
     'task_detail_390',
     () => detail(AsyncData(_detail(_thermo, _history))),
     height: 1100,
@@ -452,6 +522,7 @@ void main() {
     for (final w in [
       session(_thermo, rating: Rating.solid),
       today(AsyncData(_todayView())),
+      today(AsyncData(_todayView(moreDue: true)), bySource: true),
       detail(AsyncData(_detail(_thermo, _history))),
     ]) {
       await tester.pumpWidget(themed(w));

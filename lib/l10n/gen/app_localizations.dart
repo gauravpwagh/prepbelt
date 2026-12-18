@@ -1954,6 +1954,30 @@ abstract class AppLocalizations {
   /// **'No reviews due. You\'re clear today.'**
   String get todayBoxDueEmpty;
 
+  /// No description provided for @todayByDue.
+  ///
+  /// In en, this message translates to:
+  /// **'By due date'**
+  String get todayByDue;
+
+  /// No description provided for @todayBySource.
+  ///
+  /// In en, this message translates to:
+  /// **'By source'**
+  String get todayBySource;
+
+  /// No description provided for @todayNoSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Other tasks'**
+  String get todayNoSource;
+
+  /// No description provided for @todaySourceGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'{source}, {count, plural, =1{1 review} other{{count} reviews}}'**
+  String todaySourceGroup(String source, int count);
+
   /// No description provided for @todayBoxFresh.
   ///
   /// In en, this message translates to:

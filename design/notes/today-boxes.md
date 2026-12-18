@@ -52,3 +52,6 @@ The kind line on rows in Reviews ahead ("TOMORROW", "IN 3 DAYS") uses the box's 
 
 **Reviews due** always shows every row: they are today's work. **Not started** and **Reviews ahead** show their first 3 rows, with "Show all N" / "Show fewer".
 
+## Group by source (D61)
+
+When Reviews due holds reviews from two or more sources, a two-chip switch sits under its title: **By due date** (the default order) and **By source**. By source shows each source as a bold name with its count and a chevron; tapping it folds that source. Sources follow their most pressing review; within a source the order is unchanged. Cards there show only the pages, not the source name again. The choice is remembered.
